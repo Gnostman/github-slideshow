@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Proyectos de Plomería</title>
+    <style>
+        :root {
+            --primary: #007bff;
+            --secondary: #6c757d;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --light: #f8f9fa;
+            --dark: #343a40;
+            --bg: #e9ecef;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 0;
+            color: var(--dark);
+        }
+
+        /* Header */
+        header {
+            background-color: var(--primary);
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        header h1 { margin: 0; font-size: 1.5rem; }
+        
+        button.btn-add {
+            background-color: white;
+            color: var(--primary);
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        button.btn-add:hover { background-color: #e2e6ea; }
+
+        /* Container */
+        .container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        /* Stats Cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+
+        .card h3 { margin: 0 0 0.5rem 0; font-size: 0.9rem; color: var(--secondary); }
+        .card .number { font-size: 2rem; font-weight: bold; color: var(--primary); }
+
+        /* Projects List */
+        .projects-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .project-card {
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .project-card:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+
+        .card-header {
+            padding: 1rem;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .status-badge {
+            padding: 0.25rem 0.5rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .status-pendiente { background-color: #fff3cd; color: #856404; }
+        .status-en-progreso { background-color: #cce5ff; color: #004085; }
+        .status-completado { background-color: #d4edda; color: #155724; }
+
+        .card-body { padding: 1rem; flex-grow: 1; }
+        .card-body p { margin: 0.5rem 0; font-size: 0.9rem; }
+        .card-body strong { color: var(--dark); }
+
+        .card-footer {
+            padding: 1rem;
+            background-color: #f8f9fa;
+            border-top: 1px solid #eee;
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.5rem;
+        }
+
+        button {
+            padding: 0.4rem 0.8rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        .btn-edit { background-color: var(--warning); color: var(--dark); }
+        .btn-delete { background-color: var(--danger); color: white; }
+        .btn-view { background-color: var(--primary); color: white; }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: bold; }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .btn-cancel { background-color: var(--secondary); color: white; }
+        .btn-save { background-color: var(--success); color: white; }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: var(--secondary);
+            grid-column: 1 / -1;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🚰 Plomería Pro Manager</h1>
+    <button class="btn-add" onclick="openModal()">+ Nuevo Proyecto</button>
+</header>
+
+<div class="container">
+    <!-- Stats -->
+    <div class="stats-grid">
+        <div class="card">
+            <h3>Total Proyectos</h3>
+            <div class="number" id="stat-total">0</div>
+        </div>
+        <div class="card">
+            <h3>En Progreso</h3>
+            <div class="number" id="stat-progress">0</div>
+        </div>
+        <div class="card">
+            <h3>Completados</h3>
+            <div class="number" id="stat-completed">0</div>
+        </div>
+        <div class="card">
+            <h3>Ingresos Estimados</h3>
+            <div class="number" id="stat-revenue">$0</div>
+        </div>
+    </div>
+
+    <!-- Projects List -->
+    <div id="projects-container" class="projects-grid">
+        <!-- Projects will be injected here -->
+    </div>
+</div>
+
+<!-- Modal Form -->
+<div id="projectModal" class="modal">
+    <div class="modal-content">
+        <h2 id="modal-title">Nuevo Proyecto</h2>
+        <form id="projectForm">
+            <input type="hidden" id="projectId">
+            
+            <div class="form-group">
+                <label for="clientName">Nombre del Cliente</label>
+                <input type="text" id="clientName" required placeholder="Ej. Juan Pérez">
+            </div>
+
+            <div class="form-group">
+                <label for="address">Dirección</label>
+                <input type="text" id="address" required placeholder="Ej. Calle 123 #45-67">
+            </div>
+
+            <div class="form-group">
+                <label for="serviceType">Tipo de Servicio</label>
+                <select id="serviceType" required>
+                    <option value="Reparación Fuga">Reparación de Fuga</option>
+                    <option value="Instalación Baño">Instalación de Baño</option>
+                    <option value="Destape Cañería">Destape de Cañería</option>
+                    <option value="Mantenimiento General">Mantenimiento General</option>
+                    <option value="Instalación Calentador">Instalación de Calentador</option>
+                    <option value="Otro">Otro</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="status">Estado</label>
+                <select id="status" required>
+                    <option value="Pendiente">Pendiente</option>
+                    <option value="En Progreso">En Progreso</option>
+                    <option value="Completado">Completado</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="cost">Costo Estimado ($)</label>
+                <input type="number" id="cost" min="0" step="0.01" placeholder="0.00">
+            </div>
+
+            <div class="form-group">
+                <label for="notes">Notas Adicionales</label>
+                <textarea id="notes" rows="3" placeholder="Detalles del trabajo..."></textarea>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel" onclick="closeModal()">Cancelar</button>
+                <button type="submit" class="btn-save">Guardar Proyecto</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // State management
+    let projects = JSON.parse(localStorage.getItem('plumbingProjects')) || [];
+
+    // DOM Elements
+    const modal = document.getElementById('projectModal');
+    const form = document.getElementById('projectForm');
+    const projectsContainer = document.getElementById('projects-container');
+    
+    // Stats Elements
+    const statTotal = document.getElementById('stat-total');
+    const statProgress = document.getElementById('stat-progress');
+    const statCompleted = document.getElementById('stat-completed');
+    const statRevenue = document.getElementById('stat-revenue');
+
+    // Initialize
+    renderProjects();
+    updateStats();
+
+    // Functions
+    function saveToStorage() {
+        localStorage.setItem('plumbingProjects', JSON.stringify(projects));
+        updateStats();
+    }
+
+    function updateStats() {
+        const total = projects.length;
+        const progress = projects.filter(p => p.status === 'En Progreso').length;
+        const completed = projects.filter(p => p.status === 'Completado').length;
+        const revenue = projects
+            .filter(p => p.status === 'Completado')
+            .reduce((sum, p) => sum + (parseFloat(p.cost) || 0), 0);
+
+        statTotal.textContent = total;
+        statProgress.textContent = progress;
+        statCompleted.textContent = completed;
+        statRevenue.textContent = `$${revenue.toFixed(2)}`;
+    }
+
+    function renderProjects() {
+        projectsContainer.innerHTML = '';
+
+        if (projects.length === 0) {
+            projectsContainer.innerHTML = `
+                <div class="empty-state">
+                    <h3>No hay proyectos registrados</h3>
+                    <p>Haz clic en "+ Nuevo Proyecto" para comenzar.</p>
+                </div>
+            `;
+            return;
+        }
+
+        // Sort by date (newest first)
+        const sortedProjects = [...projects].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+        sortedProjects.forEach(project => {
+            const card = document.createElement('div');
+            card.className = 'project-card';
+            
+            const statusClass = `status-${project.status.toLowerCase().replace(' ', '-')}`;
+            
+            card.innerHTML = `
+                <div class="card-header">
+                    <strong>${project.clientName}</strong>
+                    <span class="status-badge ${statusClass}">${project.status}</span>
+                </div>
+                <div class="card-body">
+                    <p><strong>Servicio:</strong> ${project.serviceType}</p>
+                    <p><strong>Dirección:</strong> ${project.address}</p>
+                    <p><strong>Costo:</strong> $${parseFloat(project.cost || 0).toFixed(2)}</p>
+                    ${project.notes ? `<p><em>"${project.notes}"</em></p>` : ''}
+                    <p style="font-size: 0.75rem; color: #999; margin-top: 1rem;">Creado: ${new Date(project.createdAt).toLocaleDateString()}</p>
+                </div>
+                <div class="card-footer">
+                    <button class="btn-edit" onclick="editProject('${project.id}')">Editar</button>
+                    <button class="btn-delete" onclick="deleteProject('${project.id}')">Eliminar</button>
+                </div>
+            `;
+            projectsContainer.appendChild(card);
+        });
+    }
+
+    function openModal(projectId = null) {
+        modal.style.display = 'flex';
+        form.reset();
+        document.getElementById('projectId').value = '';
+        document.getElementById('modal-title').textContent = 'Nuevo Proyecto';
+
+        if (projectId) {
+            const project = projects.find(p => p.id === projectId);
+            if (project) {
+                document.getElementById('projectId').value = project.id;
+                document.getElementById('clientName').value = project.clientName;
+                document.getElementById('address').value = project.address;
+                document.getElementById('serviceType').value = project.serviceType;
+                document.getElementById('status').value = project.status;
+                document.getElementById('cost').value = project.cost;
+                document.getElementById('notes').value = project.notes;
+                document.getElementById('modal-title').textContent = 'Editar Proyecto';
+            }
+        }
+    }
+
+    function closeModal() {
+        modal.style.display = 'none';
+    }
+
+    function editProject(id) {
+        openModal(id);
+    }
+
+    function deleteProject(id) {
+        if (confirm('¿Estás seguro de que deseas eliminar este proyecto?')) {
+            projects = projects.filter(p => p.id !== id);
+            saveToStorage();
+            renderProjects();
+        }
+    }
+
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        
+        const id = document.getElementById('projectId').value;
+        const newProject = {
+            id: id || Date.now().toString(),
+            clientName: document.getElementById('clientName').value,
+            address: document.getElementById('address').value,
+            serviceType: document.getElementById('serviceType').value,
+            status: document.getElementById('status').value,
+            cost: document.getElementById('cost').value || 0,
+            notes: document.getElementById('notes').value,
+            createdAt: id ? projects.find(p => p.id === id).createdAt : new Date().toISOString()
+        };
+
+        if (id) {
+            const index = projects.findIndex(p => p.id === id);
+            projects[index] = newProject;
+        } else {
+            projects.push(newProject);
+        }
+
+        saveToStorage();
+        renderProjects();
+        closeModal();
+    });
+
+    // Close modal when clicking outside
+    window.onclick = function(event) {
+        if (event.target == modal) {
+            closeModal();
+        }
+    }
+</script>
+
+</body>
+</html>
