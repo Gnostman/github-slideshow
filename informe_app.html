@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Informes - Box Services RD</title>
+    <style>
+        :root {
+            --primary-color: #0056b3;
+            --secondary-color: #f4f4f4;
+            --text-color: #333;
+            --border-color: #ddd;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #e9ecef;
+            color: var(--text-color);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Panel Izquierdo - Formulario */
+        .editor-panel {
+            width: 40%;
+            background: white;
+            padding: 20px;
+            overflow-y: auto;
+            border-right: 1px solid var(--border-color);
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        /* Panel Derecho - Vista Previa */
+        .preview-panel {
+            width: 60%;
+            background: #525659;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            justify-content: center;
+        }
+
+        .paper {
+            background: white;
+            width: 210mm;
+            min-height: 297mm;
+            padding: 20mm;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            box-sizing: border-box;
+            font-size: 12pt;
+            line-height: 1.6;
+            color: #000;
+        }
+
+        h1, h2, h3 { color: var(--primary-color); }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1em;
+            margin-top: 10px;
+            width: 100%;
+        }
+
+        button:hover {
+            background-color: #004494;
+        }
+
+        button.secondary {
+            background-color: #6c757d;
+            margin-top: 5px;
+        }
+
+        .section-title {
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 5px;
+            margin-top: 20px;
+            margin-bottom: 15px;
+            color: var(--primary-color);
+        }
+
+        /* Estilos específicos del informe para la vista previa */
+        .report-header {
+            text-align: left;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 10px;
+        }
+
+        .report-title {
+            text-align: center;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin: 20px 0;
+            font-size: 14pt;
+        }
+
+        .report-section {
+            margin-bottom: 15px;
+            text-align: justify;
+        }
+
+        .report-section h3 {
+            font-size: 12pt;
+            margin-bottom: 5px;
+            color: #000;
+            font-weight: bold;
+        }
+
+        .report-footer {
+            margin-top: 40px;
+            border-top: 1px solid #ccc;
+            padding-top: 10px;
+            text-align: center;
+            font-size: 10pt;
+        }
+
+        .company-signature {
+            margin-top: 20px;
+            font-weight: bold;
+            font-size: 12pt;
+            color: var(--primary-color);
+        }
+
+        /* Ocultar elementos al imprimir */
+        @media print {
+            body { 
+                background: white; 
+                display: block;
+                height: auto;
+                overflow: visible;
+            }
+            .editor-panel { display: none; }
+            .preview-panel { 
+                width: 100%; 
+                background: white; 
+                padding: 0; 
+                display: block;
+            }
+            .paper { 
+                box-shadow: none; 
+                width: 100%; 
+                margin: 0; 
+                padding: 0; 
+                min-height: auto;
+            }
+            @page {
+                margin: 2cm;
+                size: A4;
+            }
+        }
+
+        .dynamic-list-item {
+            background: #f9f9f9;
+            border: 1px solid #eee;
+            padding: 10px;
+            margin-bottom: 5px;
+            border-radius: 4px;
+            position: relative;
+        }
+        
+        .remove-btn {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            font-size: 12px;
+            line-height: 18px;
+            padding: 0;
+            text-align: center;
+        }
+
+        .add-btn-small {
+            background: #28a745;
+            width: auto;
+            padding: 5px 10px;
+            font-size: 0.8em;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- PANEL DE EDICIÓN -->
+    <div class="editor-panel">
+        <h2 style="color: var(--primary-color);">Generador de Informes</h2>
+        <p style="font-size: 0.9em; color: #666;">Complete los campos para generar el informe.</p>
+
+        <div class="form-group">
+            <label>Tipo de Informe:</label>
+            <select id="templateType" onchange="loadTemplateFields()">
+                <option value="humidity">Humedad y Hongo (Hab. Principal)</option>
+                <option value="leak_diagnosis">Diagnóstico de Filtraciones (Terraza/Aptos)</option>
+                <option value="renovation">Remozamiento Integral (Villa/Casa)</option>
+                <option value="pool">Análisis de Piscina (Evaporación/Fuga)</option>
+            </select>
+        </div>
+
+        <div class="section-title">Datos Generales</div>
+        <div class="form-group">
+            <label>Nombre Cliente:</label>
+            <input type="text" id="clientName" placeholder="Ej: Felipe Meregildo" oninput="updatePreview()">
+        </div>
+        <div class="form-group">
+            <label>Dirección:</label>
+            <input type="text" id="address" placeholder="Ej: Residencial NOVO I, Apar. 1B" oninput="updatePreview()">
+        </div>
+        <div class="form-group">
+            <label>Fecha:</label>
+            <input type="date" id="reportDate" oninput="updatePreview()">
+        </div>
+        <div class="form-group">
+            <label>Título del Informe:</label>
+            <input type="text" id="reportTitle" placeholder="Ej: INFORME TÉCNICO SOBRE HUMEDAD..." oninput="updatePreview()">
+        </div>
+
+        <!-- Contenedores dinámicos según el template -->
+        <div id="dynamicFields"></div>
+
+        <button onclick="window.print()">🖨️ Imprimir / Guardar como PDF</button>
+        <button class="secondary" onclick="resetForm()">🔄 Limpiar Formulario</button>
+    </div>
+
+    <!-- PANEL DE VISTA PREVIA -->
+    <div class="preview-panel">
+        <div class="paper" id="reportContent">
+            <!-- El contenido se genera aquí -->
+        </div>
+    </div>
+
+    <script>
+        // Configuración inicial de fecha
+        document.getElementById('reportDate').valueAsDate = new Date();
+
+        // Estructuras de datos por defecto basadas en los ejemplos
+        const templates = {
+            humidity: {
+                title: "INFORME TÉCNICO SOBRE HUMEDAD Y HONGO EN HABITACIÓN PRINCIPAL",
+                fields: [
+                    { id: "intro", label: "1. Introducción (Observaciones)", type: "textarea" },
+                    { id: "causes", label: "2. Causas Probables (Lista)", type: "list", subLabel: "Causa" },
+                    { id: "effects", label: "3. Efectos Observados (Lista)", type: "list", subLabel: "Efecto" },
+                    { id: "solutions", label: "4. Soluciones Recomendadas", type: "list", subLabel: "Solución" },
+                    { id: "recommendations", label: "5. Recomendaciones Finales (Lista)", type: "list", subLabel: "Recomendación" }
+                ]
+            },
+            leak_diagnosis: {
+                title: "INFORME TÉCNICO DE DIAGNÓSTICO DE FILTRACIONES Y HUMEDAD",
+                fields: [
+                    { id: "intro", label: "1. Introducción (Objetivo/Métodos)", type: "textarea" },
+                    { id: "diagnosis", label: "2. Diagnóstico y Causas Identificadas", type: "list", subLabel: "Deficiencia encontrada" },
+                    { id: "effects", label: "3. Efectos y Daños Observados", type: "list", subLabel: "Daño" },
+                    { id: "methods", label: "4. Métodos de Inspección", type: "list", subLabel: "Método usado" },
+                    { id: "solutions", label: "5. Soluciones Técnicas Recomendadas", type: "list", subLabel: "Acción correctiva" },
+                    { id: "definitive", label: "6. Recomendación Técnica Definitiva (Opcional)", type: "textarea" },
+                    { id: "conclusion", label: "7. Conclusión", type: "textarea" }
+                ]
+            },
+            renovation: {
+                title: "INFORME TÉCNICO PROFESIONAL - EVALUACIÓN GENERAL",
+                fields: [
+                    { id: "intro", label: "1. Introducción", type: "textarea" },
+                    { id: "findings", label: "2. Hallazgos Identificados (Áreas y Descripción)", type: "complex_list", subLabel: "Hallazgo (Ej: Paredes, Baño, Techo)" },
+                    { id: "conclusion", label: "3. Conclusión General", type: "textarea" }
+                ]
+            },
+            pool: {
+                title: "INFORME TÉCNICO DE EVALUACIÓN - ANÁLISIS DE PISCINA",
+                fields: [
+                    { id: "data", label: "1. Datos Generales (Superficie, Volumen, Temp, etc.)", type: "textarea" },
+                    { id: "objective", label: "2. Objetivo del Informe", type: "textarea" },
+                    { id: "background", label: "3. Antecedentes (Reporte del cliente)", type: "textarea" },
+                    { id: "inspection", label: "4. Inspección y Análisis Técnico", type: "list", subLabel: "Punto verificado (Sin fisuras, etc.)" },
+                    { id: "behavior", label: "5. Comportamiento Volumétrico / Evaporación", type: "textarea" },
+                    { id: "conclusions", label: "7. Conclusiones Técnicas", type: "list", subLabel: "Conclusión" },
+                    { id: "recommendations", label: "8. Recomendaciones Técnicas", type: "list", subLabel: "Recomendación" },
+                    { id: "verdict", label: "9. Dictamen Final", type: "textarea" }
+                ]
+            }
+        };
+
+        function loadTemplateFields() {
+            const type = document.getElementById('templateType').value;
+            const template = templates[type];
+            const container = document.getElementById('dynamicFields');
+            
+            // Actualizar título por defecto si está vacío o es el anterior por defecto
+            const currentTitle = document.getElementById('reportTitle').value;
+            if (!currentTitle || currentTitle.includes("INFORME TÉCNICO")) {
+                document.getElementById('reportTitle').value = template.title;
+            }
+
+            container.innerHTML = '';
+            
+            template.fields.forEach(field => {
+                const group = document.createElement('div');
+                group.className = 'form-group';
+                
+                const label = document.createElement('label');
+                label.textContent = field.label;
+                group.appendChild(label);
+
+                if (field.type === 'textarea') {
+                    const textarea = document.createElement('textarea');
+                    textarea.id = `field_${field.id}`;
+                    textarea.oninput = updatePreview;
+                    group.appendChild(textarea);
+                } else if (field.type === 'list') {
+                    const listContainer = document.createElement('div');
+                    listContainer.id = `container_${field.id}`;
+                    
+                    const addBtn = document.createElement('button');
+                    addBtn.className = 'add-btn-small';
+                    addBtn.textContent = '+ Agregar Ítem';
+                    addBtn.onclick = () => addListItem(field.id, field.subLabel);
+                    
+                    group.appendChild(listContainer);
+                    group.appendChild(addBtn);
+                    
+                    // Agregar uno por defecto
+                    addListItem(field.id, field.subLabel);
+                } else if (field.type === 'complex_list') {
+                    const listContainer = document.createElement('div');
+                    listContainer.id = `container_${field.id}`;
+                    
+                    const addBtn = document.createElement('button');
+                    addBtn.className = 'add-btn-small';
+                    addBtn.textContent = '+ Agregar Área/Hallazgo';
+                    addBtn.onclick = () => addComplexItem(field.id);
+                    
+                    group.appendChild(listContainer);
+                    group.appendChild(addBtn);
+                    
+                    addComplexItem(field.id);
+                }
+
+                container.appendChild(group);
+            });
+
+            updatePreview();
+        }
+
+        function addListItem(fieldId, placeholder) {
+            const container = document.getElementById(`container_${fieldId}`);
+            const div = document.createElement('div');
+            div.className = 'dynamic-list-item';
+            
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = placeholder;
+            input.className = 'list-input';
+            input.oninput = updatePreview;
+            
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'remove-btn';
+            removeBtn.textContent = 'X';
+            removeBtn.onclick = function() {
+                container.removeChild(div);
+                updatePreview();
+            };
+
+            div.appendChild(input);
+            div.appendChild(removeBtn);
+            container.appendChild(div);
+            updatePreview();
+        }
+
+        function addComplexItem(fieldId) {
+            const container = document.getElementById(`container_${fieldId}`);
+            const div = document.createElement('div');
+            div.className = 'dynamic-list-item';
+            
+            const titleInput = document.createElement('input');
+            titleInput.type = 'text';
+            titleInput.placeholder = "Título del Área (Ej: A. Deterioro de paredes)";
+            titleInput.className = 'list-title-input';
+            titleInput.style.fontWeight = 'bold';
+            titleInput.style.marginBottom = '5px';
+            titleInput.oninput = updatePreview;
+
+            const descInput = document.createElement('textarea');
+            descInput.placeholder = "Descripción del problema y recomendaciones...";
+            descInput.className = 'list-desc-input';
+            descInput.oninput = updatePreview;
+            
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'remove-btn';
+            removeBtn.textContent = 'X';
+            removeBtn.onclick = function() {
+                container.removeChild(div);
+                updatePreview();
+            };
+
+            div.appendChild(titleInput);
+            div.appendChild(descInput);
+            div.appendChild(removeBtn);
+            container.appendChild(div);
+            updatePreview();
+        }
+
+        function getListValues(fieldId) {
+            const container = document.getElementById(`container_${fieldId}`);
+            if (!container) return [];
+            const inputs = container.querySelectorAll('.list-input');
+            return Array.from(inputs).map(input => input.value).filter(val => val.trim() !== '');
+        }
+
+        function getComplexListValues(fieldId) {
+            const container = document.getElementById(`container_${fieldId}`);
+            if (!container) return [];
+            const items = [];
+            const rows = container.querySelectorAll('.dynamic-list-item');
+            rows.forEach(row => {
+                const title = row.querySelector('.list-title-input').value;
+                const desc = row.querySelector('.list-desc-input').value;
+                if (title || desc) {
+                    items.push({ title, desc });
+                }
+            });
+            return items;
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return "";
+            const date = new Date(dateString);
+            const options = { day: 'numeric', month: 'long', year: 'numeric' };
+            // Ajuste manual para formato "17 Enero. 2025" como en el ejemplo
+            const day = date.getDate();
+            const month = date.toLocaleString('es-ES', { month: 'long' });
+            const year = date.getFullYear();
+            return `${day} ${month.charAt(0).toUpperCase() + month.slice(1)}. ${year}.`;
+        }
+
+        function updatePreview() {
+            const clientName = document.getElementById('clientName').value || "______________________";
+            const address = document.getElementById('address').value || "______________________";
+            const dateRaw = document.getElementById('reportDate').value;
+            const reportTitle = document.getElementById('reportTitle').value;
+            const type = document.getElementById('templateType').value;
+            const template = templates[type];
+
+            let bodyContent = "";
+
+            // Generar cuerpo dinámico
+            template.fields.forEach(field => {
+                if (field.type === 'textarea') {
+                    const val = document.getElementById(`field_${field.id}`).value;
+                    if (val) {
+                        // Convertir saltos de línea a párrafos o mantener texto
+                        bodyContent += `<div class="report-section"><h3>${field.label.split('(')[0]}</h3><p>${val.replace(/\n/g, '<br>')}</p></div>`;
+                    }
+                } else if (field.type === 'list') {
+                    const items = getListValues(field.id);
+                    if (items.length > 0) {
+                        let listHtml = items.map(item => `<li>${item}</li>`).join('');
+                        bodyContent += `<div class="report-section"><h3>${field.label.split('(')[0]}</h3><ul>${listHtml}</ul></div>`;
+                    }
+                } else if (field.type === 'complex_list') {
+                    const items = getComplexListValues(field.id);
+                    if (items.length > 0) {
+                        items.forEach(item => {
+                            if (item.title || item.desc) {
+                                bodyContent += `<div class="report-section"><h3>${item.title}</h3><p>${item.desc.replace(/\n/g, '<br>')}</p></div>`;
+                            }
+                        });
+                    }
+                }
+            });
+
+            const html = `
+                <div class="report-header">
+                    <strong>Nombre cliente:</strong> ${clientName}<br>
+                    <strong>Dirección:</strong> ${address}
+                </div>
+
+                <div class="report-title">${reportTitle}</div>
+
+                ${bodyContent}
+
+                <div class="report-footer">
+                    <p><strong>Fecha:</strong> ${formatDate(dateRaw)}</p>
+                    <div class="company-signature">Box Services RD</div>
+                    <p>Plomería • Impermeabilización • SheetRock<br>809-997-5556</p>
+                </div>
+            `;
+
+            document.getElementById('reportContent').innerHTML = html;
+        }
+
+        function resetForm() {
+            if(confirm("¿Estás seguro de borrar todos los datos?")) {
+                document.getElementById('clientName').value = '';
+                document.getElementById('address').value = '';
+                document.getElementById('reportTitle').value = '';
+                document.getElementById('dynamicFields').innerHTML = '';
+                loadTemplateFields();
+            }
+        }
+
+        // Inicializar
+        loadTemplateFields();
+    </script>
+</body>
+</html>
